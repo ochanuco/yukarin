@@ -1,0 +1,25 @@
+# Build folders
+/bin/
+/obj/
+
+# User-specific files
+*.user
+*.suo
+
+# Visual Studio
+.vs/
+*.vcxproj.user
+
+# Rider
+.idea/
+
+# Logs
+*.log
+
+# Rider & VSCode cache
+.vscode/
+*.sln.ide
+
+# OS 固有
+Thumbs.db
+.DS_Store
