@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text;
+using AI.Talk.Editor.Api;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
@@ -19,9 +20,13 @@ dynamic tts = Activator.CreateInstance(comType)
 
 // Initialize / StartHost / Connect を COM メソッドで呼び出し
 tts.Initialize(tts.GetAvailableHostNames()[0]);
-if (tts.Status == 0) // 0 は NotRunning 想定
+if (tts.Status == 0) // 0 は正常な状態を示すと仮定
     tts.StartHost();
 tts.Connect();
+
+// 現在の音声名をコンソールに出力
+Console.WriteLine($"現在の音声: {tts.CurrentVoicePresetName}");
+
 
 // POST /yukari/tts エンドポイント
 app.MapPost("/yukari/tts", async ctx =>
@@ -31,8 +36,11 @@ app.MapPost("/yukari/tts", async ctx =>
 
     Console.WriteLine($"TTSテキスト再生: {text}");
 
+
     // テキストを設定し、即座に読み上げ
     tts.Text = text;
+    tts.TextSelectionStart = 0;
+    tts.TextSelectionLength = text.Length;
     tts.Play(); // COM API の Play メソッドで音声再生
 
     ctx.Response.ContentType = "text/plain";
