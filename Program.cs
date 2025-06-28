@@ -1,44 +1,42 @@
 using System;
 using System.IO;
 using System.Text;
-using AI.Talk.Editor.Api;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Logging.ClearProviders();
+builder.Logging.AddConsole();
 var app = builder.Build();
 
-// 1. TTS エンジンをアプリ起動時に一度だけ初期化
-var tts = new TtsControl();  // ⚠️ クラス名要確認
-var hosts = tts.GetAvailableHostNames();  // ⚠️ メソッド名要確認
-tts.Initialize(hosts[0]);
-if (tts.Status == HostStatus.NotRunning)  // ⚠️ enum名要確認
-{
+// COM プロガイド名は例示です。実際の ProgID をご確認ください。
+var progId = "AI.Talk.Editor.Api.TtsControl";
+var comType = Type.GetTypeFromProgID(progId)
+              ?? throw new InvalidOperationException($"COM コンポーネント {progId} が見つかりません。");
+dynamic tts = Activator.CreateInstance(comType)
+              ?? throw new InvalidOperationException($"COM コンポーネント {progId} のインスタンスを作成できません。");
+
+// Initialize / StartHost / Connect を COM メソッドで呼び出し
+tts.Initialize(tts.GetAvailableHostNames()[0]);
+if (tts.Status == 0) // 0 は NotRunning 想定
     tts.StartHost();
-}
 tts.Connect();
 
-// 2. POST /yukari/tts エンドポイントをマッピング
-app.MapPost("/yukari/tts", async (HttpContext ctx) =>
+// POST /yukari/tts エンドポイント
+app.MapPost("/yukari/tts", async ctx =>
 {
-    // リクエストボディからテキストを読み込む
     using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
     var text = await reader.ReadToEndAsync();
 
-    // 一時ファイルへ WAV を出力
-    var tempFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.wav");
-    tts.Text = text;  // ⚠️ プロパティ名要確認
-    tts.SaveAudioToFile(tempFile);  // ⚠️ メソッド名要確認
+    Console.WriteLine($"TTSテキスト再生: {text}");
 
-    // WAV バイナリ読み込み＆クリーンアップ
-    var wavBytes = await File.ReadAllBytesAsync(tempFile);
-    File.Delete(tempFile);
+    // テキストを設定し、即座に読み上げ
+    tts.Text = text;
+    tts.Play(); // COM API の Play メソッドで音声再生
 
-    // レスポンスを返却
-    ctx.Response.ContentType = "audio/wav";
-    await ctx.Response.Body.WriteAsync(wavBytes);
+    ctx.Response.ContentType = "text/plain";
+    await ctx.Response.WriteAsync("音声を再生しました。");
 });
 
-// 3. アプリ実行
 app.Run();
