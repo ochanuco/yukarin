@@ -1,39 +1,58 @@
-var builder = WebApplication.CreateBuilder(args);
-builder.WebHost.UseUrls("http://0.0.0.0:5000");
-builder.Logging.ClearProviders();
-builder.Logging.AddConsole();
-var app = builder.Build();
-
-// COM プロガイド名は例示です。実際の ProgID をご確認ください。
-var progId = "AI.Talk.Editor.Api.TtsControl";
-var comType = Type.GetTypeFromProgID(progId)
-              ?? throw new InvalidOperationException($"COM コンポーネント {progId} が見つかりません。");
-dynamic tts = Activator.CreateInstance(comType)
-              ?? throw new InvalidOperationException($"COM コンポーネント {progId} のインスタンスを作成できません。");
-
-tts.Initialize(tts.GetAvailableHostNames()[0]);
-if (tts.Status == 0) // 0 は正常な状態を示すと仮定
-    tts.StartHost();
-tts.Connect();
-
-Console.WriteLine($"現在の音声: {tts.CurrentVoicePresetName}");
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Server;
+using System.ComponentModel;
+using System.Security.Cryptography.X509Certificates;
 
 
-// POST エンドポイント
-app.MapPost("/yukari/tts", async ctx =>
+public class Program
 {
-    var form = await ctx.Request.ReadFormAsync();
-    var text = string.IsNullOrEmpty(form["text"]) ? "エラー。テキストがありません。" : form["text"].ToString();
+    public static async Task Main(string[] args)
+    {
+        var builder = Host.CreateApplicationBuilder(args);
+        builder.Logging.AddConsole(consoleLogOptions =>
+        {
+            consoleLogOptions.LogToStandardErrorThreshold = LogLevel.Trace;
+        });
 
-    Console.WriteLine($"TTSテキスト再生: {text}");
+        builder.Services
+            .AddMcpServer()
+            .WithStdioServerTransport()
+            .WithToolsFromAssembly();
 
-    tts.Text = text;
-    tts.TextSelectionStart = 0;
-    tts.TextSelectionLength = text.Length;
-    tts.Play();
+        await builder.Build().RunAsync();
+    }
+}
 
-    ctx.Response.ContentType = "text/plain";
-    await ctx.Response.WriteAsync("音声を再生しました。");
-});
+[McpServerToolType]
+public static class YukariTtsTool
+{
+    // このツールは、Yukari TTS を使用して音声合成を行います。
+    // ツールの実装は、Program.cs に記述されています。
+    // COM プロガイド名は例示です。実際の ProgID をご確認ください。
+    [McpServerTool, Description("Yukari TTS を使用して音声合成を行います。")]
+    public static void Echo(string message)
+    {
+        // このメソッドは、MCP サーバーから呼び出されるツールのエントリポイントです。
+        // Yukari TTS の音声合成を行うためのロジックをここに記述します。
+        var progId = "AI.Talk.Editor.Api.TtsControl";
+        var comType = Type.GetTypeFromProgID(progId)
+                    ?? throw new InvalidOperationException($"COM コンポーネント {progId} が見つかりません。");
+        dynamic tts = Activator.CreateInstance(comType)
+                    ?? throw new InvalidOperationException($"COM コンポーネント {progId} のインスタンスを作成できません。");
 
-app.Run();
+        tts.Initialize(tts.GetAvailableHostNames()[0]);
+        if (tts.Status == 0) // 0 は正常な状態を示すと仮定
+            tts.StartHost();
+        tts.Connect();
+
+        Console.WriteLine($"現在の音声: {tts.CurrentVoicePresetName}");
+
+        tts.Text = message;
+        tts.TextSelectionStart = 0;
+        tts.TextSelectionLength = message.Length;
+        tts.Play();
+        Console.WriteLine($"TTSテキスト再生: {message}");
+    }
+}
