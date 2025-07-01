@@ -1,16 +1,12 @@
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 using System.ComponentModel;
-using System.Security.Cryptography.X509Certificates;
 
 
 public class Program
 {
     public static async Task Main(string[] args)
     {
-        var builder = Host.CreateApplicationBuilder(args);
+        var builder = WebApplication.CreateBuilder(args);
         builder.Logging.AddConsole(consoleLogOptions =>
         {
             consoleLogOptions.LogToStandardErrorThreshold = LogLevel.Trace;
@@ -18,10 +14,11 @@ public class Program
 
         builder.Services
             .AddMcpServer()
-            .WithStdioServerTransport()
+            .WithHttpTransport()
             .WithToolsFromAssembly();
-
-        await builder.Build().RunAsync();
+        var app = builder.Build();
+        app.MapMcp();
+        await app.RunAsync("http://0.0.0.0:5000");
     }
 }
 

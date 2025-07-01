@@ -17,7 +17,6 @@
 *.log
 
 # Rider & VSCode cache
-.vscode/
 *.sln.ide
 
 # OS 固有
