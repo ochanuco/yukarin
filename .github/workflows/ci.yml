@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci:
+    uses: ochanuco/.github/.github/workflows/dotnet.yml@76e5200368f56848e54dd7b7f37f23b092f8dd4b # v1.11.0
+    with:
+      # パッケージが TargetFramework をサポートしないことは警告でしか出ないので、-warnaserror で落とす
+      run: dotnet build --configuration Release -p:EnableWindowsTargeting=true -warnaserror
